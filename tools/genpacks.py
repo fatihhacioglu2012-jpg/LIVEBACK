@@ -1,0 +1,616 @@
+#!/usr/bin/env python3
+"""LIVEBACK yerel paket üreteci.
+
+Kullanım:  python3 tools/genpacks.py
+Çıktı:     src/Liveback/packs/*.livepack  (zip biçiminde paket dosyaları)
+
+Bir .livepack dosyası:
+  manifest.json            -> sahne tanımı (ad, fps, renkler, katmanlar, efektler)
+  frames/<ad>_<NN>.txt     -> karakter kareleri (manifest'te {i} ile eşleşir)
+"""
+import io
+import json
+import math
+import os
+import random
+import zipfile
+
+import colorsys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "src", "Liveback", "packs")
+
+GW, GH = 240, 67
+RAMP = " .·:;+=xX#"
+DENSERAMP = "  ...,,,--~~:;=+*?##"
+
+def hexlerp(a, b, t):
+    a = [int(a[i:i+2], 16) for i in (1, 3, 5)]
+    b = [int(b[i:i+2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(a, b))
+
+def ramp_colors(ramp, c_from, c_to):
+    return {ch: hexlerp(c_from, c_to, i / max(1, len(ramp) - 1)) for i, ch in enumerate(ramp)}
+
+def pad(frame):
+    frame = list(frame)
+    w = max((len(l) for l in frame), default=0)
+    return [l.ljust(w) for l in frame]
+
+def to_text(frame):
+    return "\n".join(pad(frame)) + "\n"
+
+def write_pack(pack_id, manifest, frames):
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, pack_id + ".livepack")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+        for name, text in frames.items():
+            z.writestr(name, text)
+    print("wrote", path, f"({os.path.getsize(path)} bytes)")
+
+
+# ---------------------------------------------------------------- let it happen
+def gen_let_it_happen():
+    n = 24
+    frames = {}
+    for f in range(n):
+        t = f / n * 2 * math.pi
+        rows = []
+        for y in range(GH):
+            row = []
+            for x in range(GW):
+                dx = (x - GW / 2) / (GW / 2)
+                dy = (y - GH / 2) / (GH / 2)
+                dx *= 1.9
+                r = math.hypot(dx, dy)
+                th = math.atan2(dy, dx)
+                v = math.sin(r * 6.5 - th * 3.0 + t)
+                fade = max(0.0, 1.0 - r * 0.75)
+                v = (v + 1) / 2 * fade
+                idx = int(v * (len(RAMP) - 1) + 0.5)
+                row.append(RAMP[idx])
+            rows.append("".join(row))
+        frames[f"frames/swirl_{f:02d}.txt"] = to_text(rows)
+
+    lyric = "♪  Let it happen, let it happen  ♪        TAME IMPALA — CURRENTS        "
+    frames["frames/lyrics_00.txt"] = to_text([lyric])
+
+    ramp_map = ramp_colors(RAMP, "#15122a", "#cfc4ff")
+    # en parlak karakteri altın yap (Currents kapağındaki turuncu titremeyi anımsatır)
+    ramp_map["#"] = "#ffb46b"
+
+    manifest = {
+        "format": 1,
+        "id": "let-it-happen",
+        "name": "Let It Happen",
+        "author": "Tame Impala",
+        "description": "Currents girdabının karakterlerle çizilmiş, nefes alan hali. "
+                       "Alt bantta şarkı sözü kayar. Sözleri özelleştirmek için paket "
+                       "içindeki frames/lyrics_00.txt dosyasını düzenleyin.",
+        "fps": 14,
+        "background": "#07060d",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {
+                "source": "frames/swirl_{i}.txt",
+                "frames": n,
+                "frameRate": 10,
+                "gravity": "center",
+                "offsetY": -4,
+                "map": ramp_map,
+                "effects": [
+                    {"type": "shimmer", "speed": 0.35, "strength": 0.35},
+                    {"type": "pulse", "speed": 0.18, "strength": 0.3},
+                ],
+            },
+            {
+                "source": "frames/lyrics_00.txt",
+                "frames": 1,
+                "gravity": "bottom",
+                "offsetY": -6,
+                "color": "#e8d8a8",
+                "effects": [
+                    {"type": "scroll", "speed": 9, "axis": "x"},
+                    {"type": "shimmer", "speed": 0.5, "strength": 0.2},
+                ],
+            },
+        ],
+        "particles": [
+            {"type": "stars", "count": 90, "chars": ["·", "+"], "colors": ["#9a90ff", "#fff3d6"],
+             "speedMin": 0.5, "speedMax": 2.0, "twinkle": True, "seed": 7},
+        ],
+    }
+    write_pack("let-it-happen", manifest, frames)
+
+
+# ----------------------------------------------------------------- matrix rain
+def gen_matrix_rain():
+    rnd = random.Random(42)
+    glyphs = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿ0123456789<>/=+-"
+    rows = []
+    for y in range(GH):
+        row = []
+        for x in range(GW):
+            if rnd.random() < 0.22:
+                row.append(rnd.choice(glyphs))
+            else:
+                row.append(" ")
+        rows.append("".join(row))
+    manifest = {
+        "format": 1,
+        "id": "matrix-rain",
+        "name": "Matrix Yağmuru",
+        "author": "LIVEBACK",
+        "description": "Yeşil dijital yağmur; arkada soluk karakter dokusu titreşir.",
+        "fps": 15,
+        "background": "#020403",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {
+                "source": "frames/noise_00.txt",
+                "frames": 1,
+                "gravity": "center",
+                "color": "#0d3018",
+                "effects": [{"type": "shimmer", "speed": 1.1, "strength": 0.9}],
+            },
+        ],
+        "particles": [
+            {"type": "rain", "count": 110, "chars": list(glyphs[:20]),
+             "colors": ["#1d5c28"], "speedMin": 8, "speedMax": 14, "wind": 0.6, "twinkle": False, "seed": 11},
+            {"type": "rain", "count": 70, "chars": list(glyphs[:20]),
+             "colors": ["#39ff6e", "#7dffa2"], "speedMin": 16, "speedMax": 30, "wind": 0.6, "twinkle": False, "seed": 12},
+        ],
+    }
+    write_pack("matrix-rain", manifest, {"frames/noise_00.txt": to_text(rows)})
+
+
+# ---------------------------------------------------------------- ocean waves
+def gen_ocean():
+    n = 24
+    frames = {}
+    ramp = " .·:;~=+*"
+    cmap = ramp_colors(ramp, "#0a1c33", "#7fd8ff")
+    for f in range(n):
+        t = f / n * 2 * math.pi
+        rows = []
+        for y in range(GH):
+            row = []
+            for x in range(GW):
+                horizon = int(GH * 0.42)
+                if y < horizon:
+                    # gökyüzü + ay
+                    dy = (x - GW * 0.72)
+                    dyy = (y - GH * 0.14)
+                    d = math.hypot(dy, dyy)
+                    row.append("@" if d < 4.2 else ("·" if rnd2(x, y) else " "))
+                else:
+                    depth = (y - horizon) / (GH - horizon)
+                    wv = math.sin(x * 0.11 + t * 2 * (0.5 + depth) + depth * 4)
+                    wv2 = math.sin(x * 0.043 - t * 1.3 + depth * 2)
+                    v = (wv * 0.6 + wv2 * 0.4 + 1) / 2
+                    idx = int(v * (len(ramp) - 1) * (0.35 + depth * 0.75))
+                    idx = min(len(ramp) - 1, idx)
+                    row.append(ramp[idx] if v > 0.72 - depth * 0.45 else " ")
+            rows.append("".join(row))
+        frames[f"frames/sea_{f:02d}.txt"] = to_text(rows)
+    manifest = {
+        "format": 1,
+        "id": "ocean-nights",
+        "name": "Okyanus Gecesi",
+        "author": "LIVEBACK",
+        "description": "Ay ışığında katman katman ilerleyen dalgalar.",
+        "fps": 12,
+        "background": "#050b14",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/sea_{i}.txt", "frames": n, "frameRate": 10,
+             "gravity": "center", "map": {**cmap, "@": "#fff7e0", "·": "#d8e6ff"}},
+        ],
+        "particles": [
+            {"type": "stars", "count": 60, "chars": ["·", "+"], "colors": ["#cfe4ff"],
+             "speedMin": 0.4, "speedMax": 1.6, "twinkle": True, "seed": 3},
+        ],
+    }
+    write_pack("ocean-nights", manifest, frames)
+
+def rnd2(x, y):
+    return ((x * 73856093) ^ (y * 19349663)) % 97 < 3
+
+
+# -------------------------------------------------------------------- campfire
+def gen_campfire():
+    n = 40
+    rnd = random.Random(9)
+    W, H = 120, GH
+    frames = []
+    ramp = " ..·:;=+*xX#@"
+    cmap = ramp_colors(ramp, "#1a0b06", "#ffd9a0")
+    cmap[" "] = None
+    heat = [[0.0] * W for _ in range(H)]
+    for f in range(n):
+        for x in range(W):
+            heat[H - 1][x] = rnd.random() * (1.0 if abs(x - W / 2) < W * 0.18 else 0.35)
+        for y in range(H - 1):
+            for x in range(W):
+                src = heat[y + 1][x]
+                side = heat[y + 1][max(0, x - 1)] * 0.35 + heat[y + 1][min(W - 1, x + 1)] * 0.35
+                v = (src * 0.5 + side * 0.7) - rnd.random() * 0.22
+                heat[y][x] = max(0.0, min(1.0, v))
+        rows = []
+        for y in range(H):
+            row = []
+            for x in range(W):
+                v = heat[y][x]
+                idx = int(v * (len(ramp) - 1) + 0.5)
+                row.append(ramp[idx] if v > 0.05 else " ")
+            rows.append("".join(row))
+        frames.append(to_text(rows))
+    # döngü kusursuzluğu önemli değil (alev doğası gereği rastgele)
+    manifest = {
+        "format": 1,
+        "id": "campfire",
+        "name": "Kamp Ateşi",
+        "author": "LIVEBACK",
+        "description": "Huzurlu bir gece kamp ateşi; közler yukarı süzülür.",
+        "fps": 14,
+        "background": "#0a0604",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/fire_{i}.txt", "frames": n, "frameRate": 14,
+             "gravity": "bottom", "offsetY": -2, "map": cmap},
+        ],
+        "particles": [
+            {"type": "float", "count": 26, "chars": ["·", "*", "."],
+             "colors": ["#ffb35c", "#ff7847"], "speedMin": 4, "speedMax": 9,
+             "wind": 0.8, "sway": 3, "twinkle": True, "seed": 5},
+            {"type": "stars", "count": 50, "chars": ["·"], "colors": ["#8a93a6"],
+             "speedMin": 0.3, "speedMax": 1.2, "twinkle": True, "seed": 6},
+        ],
+    }
+    frames_d = {f"frames/fire_{i:02d}.txt": t for i, t in enumerate(frames)}
+    write_pack("campfire", manifest, frames_d)
+
+
+# -------------------------------------------------------------- starfield warp
+def gen_starfield():
+    n = 36
+    rnd = random.Random(21)
+    stars = [(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.random()) for _ in range(150)]
+    ramp = " .·+=xX#"
+    cmap = ramp_colors(ramp, "#3a4a80", "#ffffff")
+    frames = {}
+    for f in range(n):
+        t = f / n
+        rows = []
+        for y in range(GH):
+            row = []
+            for x in range(GW):
+                row.append(" ")
+            rows.append(row)
+        for sx, sy, sz0 in stars:
+            z = (sz0 + t) % 1.0
+            depth = 1.0 - z
+            px = GW / 2 + sx * depth * GW * 1.1
+            py = GH / 2 + sy * depth * GH * 1.1
+            if 0 <= int(px) < GW and 0 <= int(py) < GH:
+                v = depth
+                idx = int(v * (len(ramp) - 1) + 0.5)
+                # iz: merkeze doğru geriye doğru birkaç hücre
+                steps = int(depth * 6)
+                for s in range(steps + 1):
+                    zx = px - (px - GW / 2) * s * 0.06
+                    zy = py - (py - GH / 2) * s * 0.06
+                    if 0 <= int(zx) < GW and 0 <= int(zy) < GH:
+                        vi = max(0, idx - s)
+                        rows[int(zy)][int(zx)] = ramp[vi]
+        frames[f"frames/warp_{f:02d}.txt"] = to_text("".join(r) for r in rows)
+    manifest = {
+        "format": 1,
+        "id": "starfield-warp",
+        "name": "Yıldız Sıçraması",
+        "author": "LIVEBACK",
+        "description": "Hiperuzay: merkeze doğru akan yıldız izleri.",
+        "fps": 18,
+        "background": "#030410",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/warp_{i}.txt", "frames": n, "frameRate": 18,
+             "gravity": "center", "map": cmap},
+        ],
+    }
+    write_pack("starfield-warp", manifest, frames)
+
+
+# ------------------------------------------------------------ aurora borealis
+def gen_aurora():
+    n = 24
+    ramp = " .·:;=+*x#"
+    frames = {}
+    for f in range(n):
+        t = f / n * 2 * math.pi
+        rows = []
+        for y in range(GH):
+            row = []
+            for x in range(GW):
+                band = math.sin(x * 0.03 + math.sin(x * 0.011 + t) * 2.2 + t * 0.9)
+                center = GH * 0.30 + band * GH * 0.12
+                d = (y - center) / (GH * 0.22)
+                fall = max(0.0, 1.0 - abs(d))
+                fall *= fall
+                shimmer = 0.65 + 0.35 * math.sin(x * 0.16 + t * 2.1)
+                v = fall * shimmer
+                idx = int(v * (len(ramp) - 1) + 0.5)
+                row.append(ramp[idx] if v > 0.06 else " ")
+            rows.append("".join(row))
+        frames[f"frames/aurora_{f:02d}.txt"] = to_text(rows)
+    manifest = {
+        "format": 1,
+        "id": "aurora-nights",
+        "name": "Kutup Işıkları",
+        "author": "LIVEBACK",
+        "description": "Göktaşları gibi dalgalanan yeşil-menekşe ışık perdeleri.",
+        "fps": 12,
+        "background": "#04060c",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/aurora_{i}.txt", "frames": n, "frameRate": 10,
+             "gravity": "center", "color": "#7dffb0",
+             "effects": [{"type": "colorCycle", "colors": ["#7dffb0", "#6be3ff", "#b98bff", "#7dffb0"],
+                          "speed": 0.05},
+                         {"type": "shimmer", "speed": 0.4, "strength": 0.25}]},
+        ],
+        "particles": [
+            {"type": "stars", "count": 110, "chars": ["·", "+", "*"], "colors": ["#e6f0ff"],
+             "speedMin": 0.3, "speedMax": 1.8, "twinkle": True, "seed": 13},
+        ],
+    }
+    write_pack("aurora-nights", manifest, frames)
+
+
+# ------------------------------------------------------------------ neon drive
+def gen_neon_drive():
+    n = 24
+    ramp = " .·:;=+*#"
+    cmap = ramp_colors(ramp, "#3d1052", "#ff5fa2")
+    frames = {}
+    sun_ramp = " .·:+*x#"
+    sun_map = ramp_colors(sun_ramp, "#ff2d55", "#ffd166")
+    for f in range(n):
+        t = f / n
+        rows = [[" "] * GW for _ in range(GH)]
+        # güneş (üst merkez, tarama çizgili)
+        scx, scy, sr = GW / 2, GH * 0.24, GH * 0.16
+        for y in range(GH):
+            for x in range(GW):
+                d = math.hypot((x - scx) * 0.55, y - scy)
+                if d < sr:
+                    if int((y - scy + sr) * 0.9) % 4 in (2, 3) and y > scy:
+                        continue
+                    v = 1.0 - d / sr
+                    idx = int(v * (len(sun_ramp) - 1) + 0.5)
+                    rows[y][x] = sun_ramp[idx]
+        # ufuk çizgisi
+        hor = int(GH * 0.46)
+        # perspektif dikey çizgiler (kaybolma noktası merkez)
+        for k in range(-12, 13):
+            x_end = GW / 2 + k * (GW / 14)
+            for s in range(hor, GH):
+                frac = (s - hor) / (GH - hor)
+                px = int(GW / 2 + k * (GW / 14) * frac * frac * 1.15)
+                if 0 <= px < GW:
+                    rows[s][px] = "#"
+        # yatay çizgiler (izleyiciye doğru akan)
+        for i in range(14):
+            frac = (i / 14 + t) % 1.0
+            y = int(hor + (GH - hor) * (frac ** 2.6))
+            if hor < y < GH:
+                for x in range(GW):
+                    rows[y][x] = "+" if rows[y][x] == " " else rows[y][x]
+        frames[f"frames/grid_{f:02d}.txt"] = to_text("".join(r) for r in rows)
+    manifest = {
+        "format": 1,
+        "id": "neon-drive",
+        "name": "Neon Sürüş",
+        "author": "LIVEBACK",
+        "description": "Retrowave: taramalı güneş, ufka akan ızgara yollar.",
+        "fps": 14,
+        "background": "#0b0417",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/grid_{i}.txt", "frames": n, "frameRate": 12,
+             "gravity": "center", "map": {**cmap, "#": "#ff5fa2", "+": "#8a5cff"}},
+        ],
+    }
+    write_pack("neon-drive", manifest, frames)
+
+
+# ----------------------------------------------------------------- rainy city
+def gen_rainy_city():
+    rnd = random.Random(77)
+    rows = [[" "] * GW for _ in range(GH)]
+    hor = GH
+    x = 0
+    while x < GW:
+        w = rnd.randint(8, 22)
+        h = rnd.randint(8, int(GH * 0.5))
+        for bx in range(x, min(GW, x + w)):
+            for by in range(GH - h, GH):
+                rows[by][bx] = "#"
+                if rnd.random() < 0.28 and by > GH - h + 1 and bx > x and bx < x + w - 1:
+                    rows[by][bx] = rnd.choice(["o", "O", "."])
+        x += w + rnd.randint(0, 2)
+    manifest = {
+        "format": 1,
+        "id": "rainy-city",
+        "name": "Yağmurlu Şehir",
+        "author": "LIVEBACK",
+        "description": "Gece silueti, titreyen pencereler ve camdan akan yağmur.",
+        "fps": 15,
+        "background": "#07080d",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/city_00.txt", "frames": 1, "gravity": "bottom",
+             "map": {"#": "#11131c", "O": "#ffd166", "o": "#b8860b", ".": "#4a4326"},
+             "effects": [{"type": "flicker", "speed": 3, "strength": 0.5, "chance": 0.004}]},
+        ],
+        "particles": [
+            {"type": "rain", "count": 170, "chars": ["|", "i", "."], "colors": ["#4d6b8a"],
+             "speedMin": 18, "speedMax": 34, "wind": 4, "twinkle": False, "seed": 31},
+        ],
+    }
+    write_pack("rainy-city", manifest, {"frames/city_00.txt": to_text("".join(r) for r in rows)})
+
+
+# -------------------------------------------------------------- plasma nebula
+def gen_plasma():
+    n = 32
+    ramp = " ..··::;;==++**xxXX##@@"
+    frames = {}
+    for f in range(n):
+        t = f / n * 2 * math.pi
+        rows = []
+        for y in range(GH):
+            row = []
+            for x in range(GW):
+                u, v = x / GW * 2 - 1, y / GH * 2 - 1
+                v *= 1.9
+                val = (math.sin(u * 3.1 + t)
+                       + math.sin((u + v) * 2.3 - t * 0.7)
+                       + math.sin(math.hypot(u, v) * 5.0 + t * 1.4))
+                val = (val / 3 + 1) / 2
+                idx = int(val * (len(ramp) - 1) + 0.5)
+                row.append(ramp[idx])
+            rows.append("".join(row))
+        frames[f"frames/plasma_{f:02d}.txt"] = to_text(rows)
+    cmap = ramp_colors(ramp, "#0b0620", "#c7b8ff")
+    mid = len(ramp) // 2
+    for i in range(mid):
+        cmap[ramp[i + mid]] = hexlerp("#5a2bd8", "#ff7ab8", i / max(1, mid - 1))
+    manifest = {
+        "format": 1,
+        "id": "plasma-nebula",
+        "name": "Plazma Bulutsusu",
+        "author": "LIVEBACK",
+        "description": "Menekşe-pembe dolaşan plazma alanı.",
+        "fps": 12,
+        "background": "#060312",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/plasma_{i}.txt", "frames": n, "frameRate": 8,
+             "gravity": "center", "map": cmap,
+             "effects": [{"type": "shimmer", "speed": 0.3, "strength": 0.3}]},
+        ],
+    }
+    write_pack("plasma-nebula", manifest, frames)
+
+
+# ---------------------------------------------------------------- winter snow
+def gen_winter():
+    rnd = random.Random(5)
+    rows = [[" "] * GW for _ in range(GH)]
+    for layer, (scale, char, base) in enumerate([(0.55, "^", 30), (0.8, "A", 22), (1.1, "^", 14)]):
+        x = rnd.randint(-6, 6)
+        while x < GW:
+            h = int(rnd.randint(8, 16) * scale)
+            for dy in range(h):
+                width = max(1, int((h - dy) * 0.8 * scale))
+                for dx in range(-width, width + 1):
+                    px, py = x + dx, GH - dy - 1
+                    if 0 <= px < GW and 0 <= py < GH:
+                        rows[py][px] = char if (dy + dx) % 3 else "|"
+            x += max(6, int(18 * scale)) + rnd.randint(0, 6)
+    manifest = {
+        "format": 1,
+        "id": "winter-snow",
+        "name": "Kış Gecesi",
+        "author": "LIVEBACK",
+        "description": "Çam ormanı silueti ve rahatlatan kar yağışı.",
+        "fps": 12,
+        "background": "#0a0e1a",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/pines_00.txt", "frames": 1, "gravity": "bottom",
+             "map": {"^": "#16281e", "A": "#0f1d16", "|": "#243c2c"}},
+        ],
+        "particles": [
+            {"type": "snow", "count": 160, "chars": ["·", "*", "+"], "colors": ["#e8f2ff"],
+             "speedMin": 2.5, "speedMax": 7, "wind": 1.6, "sway": 4, "twinkle": True, "seed": 17},
+        ],
+    }
+    write_pack("winter-snow", manifest, {"frames/pines_00.txt": to_text("".join(r) for r in rows)})
+
+
+# ----------------------------------------------------------------- lofi static
+def gen_lofi():
+    """Gece odası hissi: kayan bulutlar + ay + ışık kirliliği olmayan sakin sahne."""
+    n = 24
+    ramp = " .·:;=+*"
+    cmap = ramp_colors(ramp, "#141a2e", "#9fb8ff")
+    frames = {}
+    for f in range(n):
+        t = f / n * 2 * math.pi
+        rows = []
+        for y in range(GH):
+            row = []
+            for x in range(GW):
+                c1 = math.sin(x * 0.017 + t * 0.8)
+                c2 = math.sin(x * 0.009 - t * 0.5 + y * 0.03)
+                band = (c1 + c2) / 2
+                cloud = band + 0.5 * math.sin(y * 0.08 + t)
+                v = (cloud + 1.4) / 2.8
+                idx = int(v * (len(ramp) - 1) + 0.5)
+                row.append(ramp[idx] if v > 0.55 else " ")
+            rows.append(row)
+        # ay
+        for y in range(int(GH * 0.08), int(GH * 0.30)):
+            for x in range(int(GH * 1.1), int(GH * 1.33)):
+                if 0 <= x < GW and math.hypot(x - GH * 1.21, y - GH * 0.19) < GH * 0.085:
+                    rows[y][x] = "@"
+        frames[f"frames/sky_{f:02d}.txt"] = to_text("".join(r) for r in rows)
+    manifest = {
+        "format": 1,
+        "id": "lofi-night",
+        "name": "Lofi Gece",
+        "author": "LIVEBACK",
+        "description": "Sakin bulutlar ve ay: çalışırken bakılacak gece göğü.",
+        "fps": 10,
+        "background": "#0a0d18",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/sky_{i}.txt", "frames": n, "frameRate": 8,
+             "gravity": "center", "map": {**cmap, "@": "#fff6d8"}},
+        ],
+        "particles": [
+            {"type": "stars", "count": 80, "chars": ["·", "+"], "colors": ["#dfe8ff"],
+             "speedMin": 0.3, "speedMax": 1.4, "twinkle": True, "seed": 23},
+        ],
+    }
+    write_pack("lofi-night", manifest, frames)
+
+
+def main():
+    gen_let_it_happen()
+    gen_matrix_rain()
+    gen_ocean()
+    gen_campfire()
+    gen_starfield()
+    gen_aurora()
+    gen_neon_drive()
+    gen_rainy_city()
+    gen_winter()
+    gen_lofi()
+
+if __name__ == "__main__":
+    main()

@@ -550,6 +550,408 @@ def gen_winter():
     write_pack("winter-snow", manifest, {"frames/pines_00.txt": to_text("".join(r) for r in rows)})
 
 
+
+# ---------------------------------------------------------------- F-35 görevi
+def _line(c, x0, y0, x1, y1, ch):
+    dx, dy = abs(x1 - x0), abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    err = dx - dy
+    while True:
+        if 0 <= y0 < len(c) and 0 <= x0 < len(c[0]):
+            c[y0][x0] = ch
+        if x0 == x1 and y0 == y1:
+            break
+        e2 = 2 * err
+        if e2 > -dy:
+            err -= dy; x0 += sx
+        if e2 < dx:
+            err += dx; y0 += sy
+
+def _blit(c, art, ox, oy):
+    for y, row in enumerate(art):
+        for x, ch in enumerate(row):
+            if ch == ' ':
+                continue
+            px, py = ox + x, oy + y
+            if 0 <= px < len(c[0]) and 0 <= py < len(c):
+                c[py][px] = ch
+
+def _txt(c, s, x, y):
+    for i, ch in enumerate(s):
+        if ch != ' ' and 0 <= y < len(c) and 0 <= x + i < len(c[0]):
+            c[y][x + i] = ch
+
+def _jet_side():
+    c = [[' '] * 46 for _ in range(10)]
+    _line(c, 10, 0, 14, 3, '+')
+    _line(c, 10, 0, 8, 4, '+')
+    _line(c, 8, 4, 20, 3, '+')
+    _line(c, 34, 3, 44, 5, '+')
+    _line(c, 44, 5, 40, 7, '+')
+    _line(c, 40, 7, 26, 8, '+')
+    _line(c, 26, 8, 24, 7, '+')
+    _line(c, 24, 8, 14, 8, '+')
+    _line(c, 14, 8, 4, 7, '+')
+    _line(c, 4, 7, 1, 6, '+')
+    _line(c, 1, 6, 1, 4, '+')
+    _line(c, 1, 4, 8, 4, '+')
+    for y in (4, 5):
+        for x in range(3, 40):
+            if c[y][x] == ' ': c[y][x] = '='
+    for y in (6, 7):
+        for x in range(6, 38):
+            if c[y][x] == ' ': c[y][x] = '#'
+    _line(c, 1, 4, 0, 6, '+')
+    _line(c, 0, 6, 8, 6, '+')
+    _line(c, 12, 6, 30, 6, '=')
+    _line(c, 30, 6, 33, 5, '=')
+    _line(c, 20, 3, 22, 1, '+')
+    _line(c, 22, 1, 30, 1, '+')
+    _line(c, 30, 1, 32, 3, '+')
+    _line(c, 21, 2, 31, 2, '#')
+    _line(c, 36, 4, 38, 6, '+')
+    _line(c, 33, 4, 34, 6, '+')
+    return c
+
+def _jet_top():
+    c = [[' '] * 15 for _ in range(17)]
+    _line(c, 6, 0, 6, 16, '+')
+    for y in range(1, 16):
+        c[y][5] = '+'; c[y][7] = '+'
+        if 2 <= y <= 15: c[y][6] = '='
+    c[3][5] = '#'; c[3][6] = '#'; c[3][7] = '#'
+    _line(c, 5, 5, 0, 10, '+')
+    _line(c, 7, 5, 14, 10, '+')
+    for y in range(6, 10):
+        lo = max(0, 5 - (y - 5))
+        hi = min(14, 7 + (y - 5))
+        for x in range(lo + 1, hi):
+            if c[y][x] == ' ': c[y][x] = '='
+    _line(c, 0, 10, 4, 10, '+')
+    _line(c, 14, 10, 10, 10, '+')
+    _line(c, 5, 12, 1, 15, '+')
+    _line(c, 7, 12, 13, 15, '+')
+    _line(c, 1, 15, 4, 15, '+')
+    _line(c, 13, 15, 10, 15, '+')
+    for x in (5, 6, 7): c[16][x] = '#'
+    return c
+
+FLAME = ["({ ", "((!", "({ "]
+
+def gen_f35():
+    rnd = random.Random(35)
+    W, H = 240, 67
+    CRUISE, T1, TECH, T2, DOG, T3 = 34, 4, 45, 4, 40, 4
+    N = CRUISE + T1 + TECH + T2 + DOG + T3
+    JX = 150
+    JET_SIDE = _jet_side()
+    JET_TOP = _jet_top()
+
+    def blank():
+        return [[' '] * W for _ in range(H)]
+
+    def to_frame(c):
+        return to_text("".join(r) for r in c)
+
+    frames_main, frames_hud, frames_alert = [], [], []
+
+    def phase_bounds():
+        return {
+            "cruise": (0, CRUISE),
+            "t1": (CRUISE, CRUISE + T1),
+            "tech": (CRUISE + T1, CRUISE + T1 + TECH),
+            "t2": (CRUISE + T1 + TECH, CRUISE + T1 + TECH + T2),
+            "dog": (CRUISE + T1 + TECH + T2, CRUISE + T1 + TECH + T2 + DOG),
+            "t3": (N - T3, N),
+        }
+    PB = phase_bounds()
+
+    # ---- FAZ 1: SEYİR ----
+    for i in range(CRUISE):
+        c = blank()
+        jy = 30 + round(2.5 * math.sin(2 * math.pi * (i / CRUISE) * 2))
+        _blit(c, JET_SIDE, JX, jy)
+        # art yakıcı alevi
+        fl = FLAME if i % 2 == 0 else ["(({", "(!)(", "(({"]
+        _blit(c, fl, JX - 4, jy + 4)
+        # kondansasyon izi (deterministik)
+        ey = jy + 5
+        for k in range(1, 56):
+            x = JX - 2 - 4 * k
+            if x < 2: break
+            yy = ey + round(2.2 * math.sin((i - k) * 0.45))
+            if 0 <= yy < H:
+                c[yy][x] = ':' if k < 7 else '·'
+                if k % 7 == 3 and yy + 1 < H: c[yy + 1][x - 2] = '·'
+        # bulutlar
+        for ci, (cy, off, spd) in enumerate([(12, 0, 5), (44, 80, 3), (55, 160, 4)]):
+            cx = int((W + 60 - (i * spd + off)) % (W + 60)) - 30
+            for dx, dy in [(0, 0, ), (-2, 1), (2, 1), (-4, 2), (0, 2), (4, 2)]:
+                px, py = cx + dx, cy + dy
+                if 0 <= px < W and 0 <= py < H: c[py][px] = '%'
+        # hız çizgileri
+        for j in range(8):
+            x = (W - (i * 13 + j * 47) % (W + 40)) - 20
+            y = 6 + (j * 13) % 52
+            if abs(y - jy) > 6:
+                for d in range(4):
+                    if 0 <= x + d < W: c[y][x + d] = '-'
+        frames_main.append(to_frame(c))
+
+    # ---- GEÇİŞ 1 ----
+    for t in range(T1):
+        c = blank()
+        for r in range(10):
+            y = (t * 7 + r * 13) % H
+            x0 = (t * 61 + r * 37) % (W - 60)
+            ln = 20 + (r * 29) % 60
+            for d in range(ln):
+                if 0 <= x0 + d < W: c[y][x0 + d] = '='
+        wx = int(W * (t + 1) / T1)
+        for y in range(H):
+            if 0 <= wx < W: c[y][wx] = '¦'
+        frames_main.append(to_frame(c))
+
+    # ---- FAZ 2: TEKNİK ANALİZ ----
+    PARTS = [
+        ("DIKEY STABILIZATOR", (0, 4, 8, 15), (-9, -6), (10, 10)),
+        ("KOKPIT / HMDS", (1, 3, 19, 33), (3, -8), (150, 8)),
+        ("TRIZONIK KANAT", (5, 7, 9, 34), (-7, 7), (10, 52)),
+        ("F135 MOTOR", (4, 8, 0, 10), (-13, 5), (10, 58)),
+        ("BURUN / AESA RADAR", (3, 8, 33, 45), (10, -5), (178, 12)),
+    ]
+    for j in range(TECH):
+        c = blank()
+        # blueprint ızgarası
+        for gx in range(0, W, 12):
+            for gy in range(0, H, 6):
+                c[gy][gx] = '.'
+        # parçalar ayrılıyor
+        sep = min(1.0, j / 9.0)
+        wob = 2 * math.sin(2 * math.pi * j / 22)
+        for name, (y0, y1, x0, x1), (dx, dy), _lbl in PARTS:
+            part = [row[x0:x1] for row in JET_SIDE[y0:y1]]
+            ox = 96 + round(dx * sep)
+            oy = 29 + round(dy * sep) + round(wob * sep)
+            _blit(c, part, ox, oy)
+        # çekirdek gövde (parçalar ayrılınca soketler boş kalır)
+        if sep < 0.98:
+            _blit(c, JET_SIDE, 96, 29)
+        # tarama sütunu
+        sx = 6 + int((W - 12) * j / (TECH - 1))
+        for y in range(6, H - 4):
+            c[y][sx] = '¦'
+        # etiketler + kılavuz çizgileri
+        for name, (y0, y1, x0, x1), (dx, dy), (lx, ly) in PARTS:
+            cx = 96 + round((x0 + x1) / 2 + dx * sep)
+            cy = 29 + round((y0 + y1) / 2 + dy * sep) + round(wob * sep)
+            steps = 8
+            for s in range(steps + 1):
+                px = lx + int((cx - lx) * s / steps)
+                py = ly + int((cy - ly) * s / steps)
+                if 0 <= px < W and 0 <= py < H and s % 2 == 0 and c[py][px] == ' ':
+                    c[py][px] = '.'
+            _txt(c, name, lx, ly)
+        # ölçü çizgisi
+        _txt(c, "+" + "-" * 44 + "+", 96, 44)
+        _txt(c, "15.6 m", 112, 46)
+        _txt(c, "F-35A TEKNIK GORUNUM", 96, 10)
+        frames_main.append(to_frame(c))
+
+    # ---- GEÇİŞ 2 ----
+    for t in range(T2):
+        c = blank()
+        for r in range(12):
+            y = (t * 11 + r * 7) % H
+            x0 = (t * 43 + r * 53) % (W - 50)
+            ln = 24 + (r * 31) % 70
+            for d in range(ln):
+                if 0 <= x0 + d < W: c[y][x0 + d] = '#'
+        wx = W - int(W * (t + 1) / T2)
+        for y in range(H):
+            if 0 <= wx < W: c[y][wx] = '¦'
+        frames_main.append(to_frame(c))
+
+    # ---- FAZ 3: HAVA MUHAREBESİ ----
+    def dog_jet(k):
+        return 168, 33 + round(11 * math.sin(2 * math.pi * (k / DOG) * 1.25))
+
+    mpath = []
+    mx, my = 6.0, 58.0
+    for k in range(DOG):
+        jx, jy = dog_jet(k)
+        if k < 26:
+            mx += max(6.0, (jx - 6 - mx) * 0.25)
+            my += (jy + 6 - my) * 0.12
+        else:
+            mx += 11.0
+            my += (jy + 6 - my) * 0.02
+        mpath.append((mx, my))
+
+    flares = {}
+    live = []
+    for k in range(DOG):
+        if 14 <= k <= 28 and k % 2 == 0:
+            jx, jy = dog_jet(k)
+            for _ in range(2):
+                live.append([jx - 10, jy + 10, 0,
+                             (rnd.random() * 2 - 1) * 1.6, 1.6 + rnd.random() * 1.6])
+        for f in live:
+            f[0] += f[3]; f[1] += f[4]; f[2] += 1; f[4] += 0.12
+        live = [f for f in live if f[2] < 12 and f[1] < H]
+        flares[k] = [(round(f[0]), round(f[1]), f[2]) for f in live]
+
+    for k in range(DOG):
+        c = blank()
+        jx, jy = dog_jet(k)
+        _blit(c, JET_TOP, jx, jy)
+        # art yakıcı
+        for d, ch in enumerate(["!", "(", "{"]):
+            if 0 <= jy + 17 + 0 < H: c[min(H - 1, jy + 16 + d)][jx + 6 - (d % 2)] = ch
+        # manevra izleri
+        for kk in range(max(0, k - 6), k):
+            px, py = dog_jet(kk)
+            if 0 <= py + 8 < H and px - 6 >= 0: c[py + 8][px - 6] = '-'
+        # füze + duman izi
+        mx, my = mpath[k]
+        for kk in range(max(0, k - 26), k):
+            tx, ty = mpath[kk]
+            tx, ty = int(tx), int(ty)
+            if 0 <= tx < W - 2 and 0 <= ty < H and (k - kk) % 2 == 0:
+                c[ty][tx] = '·'
+        if 0 <= int(mx) < W - 3 and 0 <= int(my) < H:
+            _txt(c, "==@", int(mx) - 2, int(my))
+            if int(mx) - 3 >= 0: c[int(my)][int(mx) - 3] = '!'
+        # flares
+        for fx, fy, age in flares[k]:
+            if 0 <= fx < W and 0 <= fy < H:
+                c[fy][fx] = '*' if age < 7 else '·'
+        frames_main.append(to_frame(c))
+
+    # ---- GEÇİŞ 3 ----
+    for t in range(T3):
+        c = blank()
+        for r in range(8):
+            y = (t * 9 + r * 17) % H
+            x0 = (t * 29 + r * 41) % (W - 40)
+            ln = 18 + (r * 23) % 50
+            for d in range(ln):
+                if 0 <= x0 + d < W: c[y][x0 + d] = '='
+        wx = int(W * (t + 1) / T3)
+        for y in range(H):
+            if 0 <= wx < W: c[y][wx] = '¦'
+        frames_main.append(to_frame(c))
+
+    # ---- HUD KATMANI (yeşil) ----
+    for i in range(N):
+        c = blank()
+        # köşe parantezleri
+        for (x, y, sx, sy) in [(2, 2, 1, 1), (W - 3, 2, -1, 1), (2, H - 3, 1, -1), (W - 3, H - 3, -1, -1)]:
+            for d in range(14):
+                if 0 <= x + sx * d < W: c[y][x + sx * d] = '-'
+                if 0 <= y + sy * d < H: c[y + sy * d][x] = '|'
+            c[y][x] = '+'
+        _txt(c, "LIVEBACK TAKTIK GORUNTU", 6, 3)
+        _txt(c, "RKT 4/4 · YKT 6.8t", W - 26, 3)
+        _txt(c, "F-35A LIGHTNING II", 6, H - 4)
+        alt = 25400 + round(350 * math.sin(2 * math.pi * i / N * 3))
+        _txt(c, "IFL %05d ft" % alt, W - 22, H - 4)
+        # mod metni
+        if PB["cruise"][0] <= i < PB["cruise"][1]:
+            mod = "MOD 1/3 · SEYIR · MOTOR %87"
+        elif PB["t1"][0] <= i < PB["t1"][1]:
+            mod = "MOD GECISI"
+        elif PB["tech"][0] <= i < PB["tech"][1]:
+            mod = "MOD 2/3 · TEKNIK ANALIZ"
+        elif PB["t2"][0] <= i < PB["t2"][1]:
+            mod = "MOD GECISI"
+        elif PB["dog"][0] <= i < PB["dog"][1]:
+            mod = "MOD 3/3 · HAVA MUHAREBESI"
+        else:
+            mod = "DONGU TAMAMLANIYOR"
+        _txt(c, mod, (W - len(mod)) // 2, 3)
+        # görev ilerleme çubuğu
+        fill = int(30 * i / (N - 1))
+        _txt(c, "[" + "#" * fill + "." * (30 - fill) + "]", (W - 32) // 2, H - 4)
+        frames_hud.append(to_frame(c))
+
+    # ---- UYARI KATMANI (kırmızı) ----
+    warns = []
+    for start, txt_, in [
+        (PB["t1"][0], ">> TEKNIK ANALIZ MODUNA GECILIYOR <<"),
+        (PB["t2"][0], "!! FÜZE ATIŞI · MANEVRA MODU !!"),
+        (PB["t3"][0], ">> GÖREV DÖNGÜSÜ YENİDEN BAŞLIYOR <<"),
+    ]:
+        warns.append((start, start + 4, txt_))
+    warns.append((PB["dog"][0], PB["dog"][0] + 6, "FÜZE KİLİDİ · KAÇ!"))
+    warns.append((PB["dog"][0] + 14, PB["dog"][0] + 22, "FLARE · FLARE · FLARE"))
+    for i in range(N):
+        c = blank()
+        for a, b, txt_ in warns:
+            if a <= i < b and (i - a) % 2 == 0:
+                _txt(c, txt_, (W - len(txt_)) // 2, 20)
+        frames_alert.append(to_frame(c))
+
+    main_map = {
+        "#": "#5a6478",
+        "=": "#aeb8d0",
+        "+": "#dfe6f4",
+        "/": "#8a93a6",
+        "\\": "#8a93a6",
+        "|": "#8a93a6",
+        "_": "#8a93a6",
+        "-": "#8a93a6",
+        "'": "#8a93a6",
+        ",": "#8a93a6",
+        "!": "#ffd166",
+        "(": "#ff7847",
+        "{": "#ff2d55",
+        "·": "#4a5568",
+        ":": "#66738c",
+        "%": "#243050",
+        "@": "#ff5c5c",
+        "*": "#ffe98a",
+        ".": "#173040",
+        "¦": "#39d0ff",
+    }
+    for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZÇĞİÖŞ0123456789":
+        main_map[ch] = "#7fe8ff"
+
+    manifest = {
+        "format": 1,
+        "id": "f35-mission",
+        "name": "F-35 Görev Döngüsü",
+        "author": "LIVEBACK",
+        "description": "Üç fazlı görev döngüsü: seyir (art yakıcı, kondans izi, bulutlar), "
+                       "parçalanmış teknik görünüm (ayrılan parçalar, etiketler, tarama) ve "
+                       "füze atışı + kaçış manevraları (düet, flaş atım: flare).",
+        "fps": 14,
+        "background": "#05070c",
+        "font": "Consolas",
+        "cell": {"width": 8, "height": 16},
+        "layers": [
+            {"source": "frames/f35_{i}.txt", "frames": N, "frameRate": 10,
+             "gravity": "center", "color": "#d8e0f0", "map": main_map,
+             "effects": [{"type": "shimmer", "speed": 0.3, "strength": 0.15}]},
+            {"source": "frames/f35hud_{i}.txt", "frames": N, "frameRate": 10,
+             "gravity": "center", "color": "#39ff6e"},
+            {"source": "frames/f35alert_{i}.txt", "frames": N, "frameRate": 10,
+             "gravity": "center", "color": "#ff5c5c"},
+        ],
+        "particles": [
+            {"type": "stars", "count": 70, "chars": ["·", "+"], "colors": ["#6a7aa0", "#39d0ff"],
+             "speedMin": 0.3, "speedMax": 1.4, "twinkle": True, "seed": 41},
+            {"type": "float", "count": 12, "chars": ["·"], "colors": ["#39d0ff"],
+             "speedMin": 2, "speedMax": 5, "wind": 0.4, "sway": 2, "twinkle": True, "seed": 42},
+        ],
+    }
+
+    frames_d = {}
+    for i, t in enumerate(frames_main): frames_d[f"frames/f35_{i:03d}.txt"] = t
+    for i, t in enumerate(frames_hud): frames_d[f"frames/f35hud_{i:03d}.txt"] = t
+    for i, t in enumerate(frames_alert): frames_d[f"frames/f35alert_{i:03d}.txt"] = t
+    write_pack("f35-mission", manifest, frames_d)
+
 # ----------------------------------------------------------------- lofi static
 def gen_lofi():
     """Gece odası hissi: kayan bulutlar + ay + ışık kirliliği olmayan sakin sahne."""
@@ -610,6 +1012,7 @@ def main():
     gen_rainy_city()
     gen_winter()
     gen_lofi()
+    gen_f35()
 
 if __name__ == "__main__":
     main()

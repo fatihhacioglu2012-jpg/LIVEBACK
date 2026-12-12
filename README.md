@@ -12,7 +12,8 @@ LIVEBACK hücre ızgarası (char + renk indeksi) üzerinde çalışır — tipik
 - **Karakter motoru**: sabit hücre ızgarası (örn. 240×67), kare başına sıfır bellek tahsisi,
   `(karakter, renk)` glyph önbelleği, dirty-rectangle çizim
 - **WorkerW katmanı**: pencere masaüstü simgelerinin *arkasına* yerleşir (Progman 0x052C hilesi)
-- **10 yerel paket**: Let It Happen (Tame Impala + kayan şarkı sözü), Matrix Yağmuru,
+- **11 yerel paket**: Let It Happen (Tame Impala + kayan şarkı sözü), **F-35 Görev Döngüsü**
+  (seyir → parçalanmış teknik görünüm → füze atışı + kaçış manevraları), Matrix Yağmuru,
   Okyanus Gecesi, Kamp Ateşi, Yıldız Sıçraması, Kutup Işıkları, Neon Sürüş, Yağmurlu Şehir,
   Kış Gecesi, Lofi Gece
 - **Paket Ekle bölümü**: `.livepack` dosyasını sürükle-bırak ya da seç; program paketi okuyup

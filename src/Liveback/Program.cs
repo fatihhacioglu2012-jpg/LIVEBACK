@@ -43,6 +43,7 @@ internal static class Program
         var openItem = new ToolStripMenuItem("Paneli Aç");
         var exitItem = new ToolStripMenuItem("Çıkış");
         menu.Items.Add(openItem);
+        menu.Items.Add("Duvar Kağıdını Yeniden Yerleştir", null, (_, _) => controller.RepositionWallpaper());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(exitItem);
         tray.ContextMenuStrip = menu;

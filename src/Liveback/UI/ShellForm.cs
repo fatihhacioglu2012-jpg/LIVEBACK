@@ -61,6 +61,8 @@ public sealed class ShellForm : Form
         var trayMenu = new ContextMenuStrip();
         trayMenu.Items.Add("Paneli Göster", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
         trayMenu.Items.Add("Duvar Kağıdını Duraklat / Devam", null, (_, _) => TogglePause());
+        trayMenu.Items.Add("Duvar Kağıdını Yeniden Yerleştir", null, (_, _) => _controller.RepositionWallpaper());
+        trayMenu.Items.Add("Tanılama Günlüğü", null, (_, _) => OpenDiagnostics());
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("Çıkış", null, (_, _) => ExitApp());
         _tray.ContextMenuStrip = trayMenu;
@@ -184,6 +186,21 @@ public sealed class ShellForm : Form
         _config.Paused = !_config.Paused;
         _controller.SetPaused(_config.Paused);
         Packs.PackManager.SaveConfig(_config);
+    }
+
+    private void OpenDiagnostics()
+    {
+        try
+        {
+            if (!File.Exists(Diag.LogPath))
+                Diag.Log("Günlük boştu; kayıt oluşturuldu.");
+            System.Diagnostics.Process.Start("notepad.exe", $"\"{Diag.LogPath}\"");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Günlük açılamadı: " + ex.Message + "\n" + Diag.LogPath,
+                "Tanılama", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
     }
 
     private bool _exiting;

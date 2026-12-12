@@ -65,6 +65,9 @@ public sealed class WallpaperController : IDisposable
 
     public void SetPaused(bool paused) => Post(() => _paused = paused);
 
+    /// <summary>Duvar kağıdı penceresini masaüstü katmanına yeniden yerleştirir.</summary>
+    public void RepositionWallpaper() => Post(() => _form.Reapply());
+
     private void LoadActive()
     {
         try
@@ -92,11 +95,28 @@ public sealed class WallpaperController : IDisposable
         }
     }
 
+    private DateTime _lastParentCheck = DateTime.MinValue;
+
     private void OnTick(object? sender, EventArgs e)
     {
         while (_commands.TryDequeue(out var cmd))
         {
             try { cmd(); } catch { }
+        }
+
+        // explorer.exe yeniden başlatıldıysa ya da ilk yerleşim başarısızsa kurtar
+        if ((DateTime.Now - _lastParentCheck).TotalSeconds > 30)
+        {
+            _lastParentCheck = DateTime.Now;
+            try
+            {
+                if (_form.IsBehindDesktopIcons == false)
+                {
+                    Diag.Log("Otomatik kurtarma: pencere WorkerW'de değil, yeniden yerleştiriliyor.");
+                    _form.Reapply();
+                }
+            }
+            catch { }
         }
 
         if (_scene == null || _paused) return;

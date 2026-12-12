@@ -62,23 +62,53 @@ public sealed class WallpaperForm : Form
     private void ApplyBehindDesktopIcons()
     {
         if (_applied) return;
-        _applied = true;
         try
         {
+            Diag.Log("Duvar kağıdı yerleşimi başlıyor.");
             IntPtr progman = FindWindow("Progman", null);
-            SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero,
-                SendMessageTimeoutFlags.SMTO_NORMAL, 1000, out _);
+            Diag.Log($"Progman=0x{progman.ToInt64():X}");
 
-            IntPtr workerw = FindWorkerBehindShell();
-            if (workerw != IntPtr.Zero)
-                SetParent(Handle, workerw);
+            IntPtr workerw = IntPtr.Zero;
+            for (int attempt = 0; attempt < 10 && workerw == IntPtr.Zero; attempt++)
+            {
+                SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero,
+                    SendMessageTimeoutFlags.SMTO_NORMAL, 1000, out _);
+                System.Threading.Thread.Sleep(100);
+                workerw = FindWorkerBehindShell();
+            }
+            Diag.Log($"WorkerW=0x{workerw.ToInt64():X}");
+            if (workerw == IntPtr.Zero)
+            {
+                Diag.Log("HATA: WorkerW bulunamadı (kabuk 0x052C'ye yanıt vermedi).");
+                return;
+            }
+
+            if (!SetParent(Handle, workerw))
+            {
+                Diag.Log($"HATA: SetParent başarısız (Win32 kodu {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}).");
+                return;
+            }
             SetWindowPos(Handle, HWND_BOTTOM, Bounds.Left, Bounds.Top, Bounds.Width, Bounds.Height,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            _applied = true;
+            Diag.Log($"Yerleşim tamam. GetParent=0x{GetParent(Handle).ToInt64():X}");
         }
-        catch
+        catch (Exception ex)
         {
-            // WorkerW bulunamazsa pencere normal masaüstü arkasında kalır; uygulama çalışmaya devam eder.
+            Diag.Log("İstisna: " + ex.Message);
         }
+    }
+
+    /// <summary>Pencere masaüstü simgelerinin arkasına (WorkerW'ye) yerleşti mi?</summary>
+    public bool IsBehindDesktopIcons => _applied && GetParent(Handle) != IntPtr.Zero;
+
+    /// <summary>Yerleşimi yeniden dener (explorer.exe yeniden başlatıldığında gerekir).</summary>
+    public void Reapply()
+    {
+        _applied = false;
+        Diag.Log("Yerleşim yeniden deneniyor.");
+        ApplyBehindDesktopIcons();
+        Invalidate();
     }
 
     private static IntPtr FindWorkerBehindShell()
@@ -139,7 +169,8 @@ public sealed class WallpaperForm : Form
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? windowName);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
-    [DllImport("user32.dll")] private static extern bool SetParent(IntPtr child, IntPtr parent);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetParent(IntPtr child, IntPtr parent);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, SendMessageTimeoutFlags flags, int timeout, out IntPtr result);
 

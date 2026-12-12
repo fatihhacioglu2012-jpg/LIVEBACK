@@ -35,7 +35,7 @@ public sealed class SettingsPage : UserControl
         var card = new Panel
         {
             Location = new Point(4, 48),
-            Size = new Size(460, 200),
+            Size = new Size(460, 300),
             BackColor = Theme.CardBack,
         };
         Controls.Add(card);
@@ -100,9 +100,36 @@ public sealed class SettingsPage : UserControl
         };
         card.Controls.Add(_startup);
 
+        var diagButton = new Button
+        {
+            Text = "Tanılama Günlüğünü Aç",
+            Location = new Point(20, 196),
+            Size = new Size(180, 30),
+            FlatStyle = FlatStyle.Flat,
+            ForeColor = Theme.Text,
+            BackColor = Theme.WindowBack,
+            Cursor = Cursors.Hand,
+        };
+        diagButton.FlatAppearance.BorderColor = Theme.CardBorder;
+        diagButton.Click += (_, _) =>
+        {
+            try
+            {
+                if (!File.Exists(Diag.LogPath))
+                    Diag.Log("Günlük boştu; kayıt oluşturuldu.");
+                System.Diagnostics.Process.Start("notepad.exe", $"\"{Diag.LogPath}\"");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Günlük açılamadı: " + ex.Message + "\n" + Diag.LogPath,
+                    "Tanılama", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+        card.Controls.Add(diagButton);
+
         var info = new Label
         {
-            Location = new Point(20, 152),
+            Location = new Point(20, 240),
             AutoSize = true,
             ForeColor = Theme.TextDim,
             Font = new Font("Segoe UI", 8.5f),

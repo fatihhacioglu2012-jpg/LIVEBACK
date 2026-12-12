@@ -54,7 +54,7 @@ public sealed class GlyphRenderer : IDisposable
 
     private Bitmap GlyphFor(char ch, int ink)
     {
-        long key = ((long)ch << 24) | (uint)(short)ink;
+        long key = ((long)ch << 24) | (uint)(ushort)ink;
         if (_glyphs.TryGetValue(key, out var bmp)) return bmp;
 
         bmp = new Bitmap(CellW, CellH, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
@@ -62,8 +62,8 @@ public sealed class GlyphRenderer : IDisposable
         {
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.SmoothingMode = SmoothingMode.None;
-            using var brush = BrushFor(ink);
-            var sf = new StringFormat(StringFormat.GenericTypographic);
+            var brush = BrushFor(ink);
+            using var sf = new StringFormat(StringFormat.GenericTypographic);
             var layout = new RectangleF(0, -CellH * 0.18f, CellW + 2, CellH * 1.25f);
             g.DrawString(ch.ToString(), _font, brush, layout, sf);
         }

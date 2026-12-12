@@ -229,7 +229,6 @@ def gen_campfire():
     frames = []
     ramp = " ..·:;=+*xX#@"
     cmap = ramp_colors(ramp, "#1a0b06", "#ffd9a0")
-    cmap[" "] = None
     heat = [[0.0] * W for _ in range(H)]
     for f in range(n):
         for x in range(W):

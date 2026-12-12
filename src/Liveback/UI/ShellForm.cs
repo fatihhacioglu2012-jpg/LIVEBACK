@@ -76,7 +76,14 @@ public sealed class ShellForm : Form
         Resize += (_, _) => PositionTitleButtons(closeBtn, minBtn);
 
         Shown += (_, _) => Navigate(0);
-        FormClosed += (_, _) => _tray.Visible = false;
+        FormClosing += (_, e) =>
+        {
+            if (!_exiting)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
     }
 
     private void PositionTitleButtons(Control close, Control min)
@@ -152,6 +159,7 @@ public sealed class ShellForm : Form
     private void Navigate(int index)
     {
         foreach (var n in _navButtons) n.SetSelected(n.Index == index);
+        if (index != 0) _home?.PausePreview();
         Control? page = index switch
         {
             0 => _home ??= new HomePage(_controller, _config),
@@ -165,7 +173,6 @@ public sealed class ShellForm : Form
 
     private void ShowPage(Control? page)
     {
-        foreach (Control c in _content.Controls) c.Dispose();
         _content.Controls.Clear();
         if (page == null) return;
         page.Dock = DockStyle.Fill;
@@ -179,10 +186,14 @@ public sealed class ShellForm : Form
         Packs.PackManager.SaveConfig(_config);
     }
 
+    private bool _exiting;
+
     private void ExitApp()
     {
+        _exiting = true;
         _tray.Visible = false;
-        _controller.Dispose();
+        Packs.PackManager.SaveConfig(_config);
+        Close();
         Application.Exit();
         Environment.Exit(0);
     }

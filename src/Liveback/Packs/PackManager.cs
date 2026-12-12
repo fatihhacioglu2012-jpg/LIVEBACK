@@ -49,7 +49,9 @@ public static class PackManager
 
         if (Directory.Exists(target))
         {
-            if (silentIfExists) return LoadFromFolder(target)!;
+            if (silentIfExists)
+                return LoadFromFolder(target)
+                    ?? throw new InvalidDataException($"Kurulu paket bozuk: {target}");
             Directory.Delete(target, recursive: true);
         }
         Directory.CreateDirectory(target);
@@ -59,8 +61,9 @@ public static class PackManager
         foreach (var entry in zip.Entries)
         {
             if (entry.FullName == "manifest.json" || entry.FullName.EndsWith('/')) continue;
-            if (entry.FullName.Contains("..")) continue;
-            var dest = Path.Combine(target, entry.FullName.Replace('/', Path.DirectorySeparatorChar));
+            var relName = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+            if (relName.Contains("..") || Path.IsPathRooted(relName)) continue;
+            var dest = Path.Combine(target, relName);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
             using var src = entry.Open();
             using var dst = File.Create(dest);

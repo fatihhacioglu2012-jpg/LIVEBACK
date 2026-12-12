@@ -58,6 +58,7 @@ public sealed class AddPage : UserControl
             Font = new Font("Segoe UI", 10.5f),
             Text = "⊕   .livepack dosyasını buraya sürükle\nveya seçmek için tıkla",
         };
+        _dropLabel.Click += (_, _) => PickFile();
         _dropZone.Controls.Add(_dropLabel);
 
         var formatInfo = new Label

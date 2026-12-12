@@ -42,7 +42,10 @@ public sealed class Scene : IDisposable
             catch { /* bozuk katman atlanır, sahne çalışmaya devam eder */ }
         }
         foreach (var spec in pack.Manifest.Particles)
-            scene._particles.Add(ParticleSystem.Load(spec, scene.Palette, scene.GridWidth, scene.GridHeight));
+        {
+            try { scene._particles.Add(ParticleSystem.Load(spec, scene.Palette, scene.GridWidth, scene.GridHeight)); }
+            catch { /* bozuk parçacık sistemi atlanır */ }
+        }
         scene.AllocateBuffers();
         return scene;
     }
@@ -84,6 +87,9 @@ public sealed class Scene : IDisposable
     }
 
     public const int InkLevels = 17;
+
+    /// <summary>Tam parlaklıkta baseline ink.</summary>
+    public static int BaseInk(int colorIdx) => colorIdx * InkLevels + (InkLevels - 1);
 
     public static int Ink(int colorIdx, double brightness)
     {
@@ -142,10 +148,10 @@ public sealed class Scene : IDisposable
             int baseColor = palette.Resolve(spec.Color);
             var effects = spec.Effects ?? new List<EffectSpec>();
 
-            int baseInk = baseColor * InkLevels;
+            int baseInk = BaseInk(baseColor);
             var cycle = effects.FirstOrDefault(e => e.Type == "colorCycle" && e.Colors.Count > 0);
             if (cycle != null)
-                baseInk = palette.Resolve(cycle.Colors[0]) * InkLevels;
+                baseInk = BaseInk(palette.Resolve(cycle.Colors[0]));
 
             int[]? charInk = null;
             var map = new Dictionary<char, int>();
@@ -153,7 +159,8 @@ public sealed class Scene : IDisposable
             if (spec.Map != null)
             {
                 foreach (var kv in spec.Map)
-                    if (kv.Key.Length == 1) map[kv.Key[0]] = palette.Resolve(kv.Value);
+                    if (kv.Key.Length == 1 && !string.IsNullOrWhiteSpace(kv.Value))
+                        map[kv.Key[0]] = palette.Resolve(kv.Value);
                 if (map.Count > 0)
                 {
                     mapLo = map.Keys.Min();
@@ -164,7 +171,7 @@ public sealed class Scene : IDisposable
                         for (int i = 0; i < charInk.Length; i++)
                         {
                             var c = (char)(mapLo + i);
-                            charInk[i] = (map.TryGetValue(c, out var idx) ? idx : baseColor) * InkLevels;
+                            charInk[i] = BaseInk(map.TryGetValue(c, out var idx) ? idx : baseColor);
                         }
                     }
                 }
@@ -226,7 +233,7 @@ public sealed class Scene : IDisposable
             {
                 int n = cycleSpec.Colors.Count;
                 int idx = (int)Math.Floor(time * cycleSpec.Speed * n) % n;
-                colorBaseInk = palette.Resolve(cycleSpec.Colors[idx]) * InkLevels;
+                colorBaseInk = BaseInk(palette.Resolve(cycleSpec.Colors[idx]));
             }
 
             double globalBrightness = hasPulse
@@ -290,7 +297,7 @@ public sealed class Scene : IDisposable
                     }
                     else if (_map.Count > 0)
                     {
-                        ink = (_map.TryGetValue(ch, out var mi) ? mi * InkLevels : colorBaseInk);
+                        ink = (_map.TryGetValue(ch, out var mi) ? BaseInk(mi) : colorBaseInk);
                     }
                     else
                     {

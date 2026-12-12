@@ -26,14 +26,6 @@ public sealed class Palette
 
     public Color GetBase(int idx) => _base[idx];
 
-    public Color GetShade(int idx, double brightness)
-    {
-        int level = (int)Math.Round(brightness * (BrightnessLevels - 1));
-        if (level < 0) level = 0;
-        if (level > BrightnessLevels - 1) level = BrightnessLevels - 1;
-        return Color.FromArgb(_shades[idx][level]);
-    }
-
     public int Argb(int idx, double brightness)
     {
         int level = (int)Math.Round(brightness * (BrightnessLevels - 1));

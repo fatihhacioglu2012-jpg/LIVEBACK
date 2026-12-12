@@ -47,7 +47,7 @@ public sealed class ParticleSystem
         int count = Math.Clamp(spec.Count, 1, 2000);
         var chars = (spec.Chars.Count > 0 ? spec.Chars : new List<string> { "|" }).ToArray();
         var inks = (spec.Colors.Count > 0 ? spec.Colors : new List<string> { "#7fd8ff" })
-            .Select(c => palette.Resolve(c) * Scene.InkLevels).ToArray();
+            .Select(c => Scene.BaseInk(palette.Resolve(c))).ToArray();
 
         var items = new Particle[count];
         for (int i = 0; i < count; i++)

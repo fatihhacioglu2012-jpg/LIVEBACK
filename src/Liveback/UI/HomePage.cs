@@ -204,6 +204,8 @@ public sealed class HomePage : UserControl
         }
     }
 
+    public void PausePreview() => StopPreview();
+
     private void StopPreview()
     {
         _previewTimer.Stop();
@@ -230,6 +232,8 @@ public sealed class HomePage : UserControl
     {
         if (_selected == null) return;
         _config.Active = _selected.Id;
+        if (_selected.Manifest.Fps >= 1)
+            _config.Fps = Math.Clamp(_selected.Manifest.Fps, 1, 30);
         PackManager.SaveConfig(_config);
         _controller.ApplyPack(_selected.Id);
         foreach (var c in _cards.Controls.OfType<PackCard>())

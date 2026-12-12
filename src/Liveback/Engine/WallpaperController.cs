@@ -25,6 +25,7 @@ public sealed class WallpaperController : IDisposable
         _activeId = config.Active;
 
         _form = new WallpaperForm();
+        _form.ScreenChanged += () => LoadActive();
         _timer = new System.Windows.Forms.Timer { Interval = TimerInterval() };
         _timer.Tick += OnTick;
     }
@@ -79,6 +80,11 @@ public sealed class WallpaperController : IDisposable
             _scene = Scene.Load(pack, bounds.Width, bounds.Height);
             _form.SetScene(_scene);
             _lastTick = Environment.TickCount64 / 1000.0;
+            if (pack.Manifest.Fps >= 1)
+            {
+                _fps = Math.Clamp(pack.Manifest.Fps, 1, 60);
+                _timer.Interval = TimerInterval();
+            }
         }
         catch
         {
@@ -95,13 +101,20 @@ public sealed class WallpaperController : IDisposable
 
         if (_scene == null || _paused) return;
 
-        double now = Environment.TickCount64 / 1000.0;
-        double dt = Math.Clamp(now - _lastTick, 0.001, 0.5);
-        _lastTick = now;
+        try
+        {
+            double now = Environment.TickCount64 / 1000.0;
+            double dt = Math.Clamp(now - _lastTick, 0.001, 0.5);
+            _lastTick = now;
 
-        var current = _scene.Step(dt);
-        _form.Present(current, _scene.Previous);
-        _scene.Swap();
+            var current = _scene.Step(dt);
+            _form.Present(current, _scene.Previous);
+            _scene.Swap();
+        }
+        catch
+        {
+            // tek karelik hata döngüyü öldürmesin; bir sonraki tikte yeniden denenir
+        }
     }
 
     public void Dispose()

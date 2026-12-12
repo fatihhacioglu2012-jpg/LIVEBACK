@@ -13,6 +13,8 @@ public sealed class WallpaperForm : Form
     private Brush? _bgBrush;
     private bool _applied;
 
+    public event Action? ScreenChanged;
+
     public WallpaperForm()
     {
         FormBorderStyle = FormBorderStyle.None;
@@ -95,6 +97,18 @@ public sealed class WallpaperForm : Form
         return result;
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_DISPLAYCHANGE = 0x007E;
+        if (m.Msg == WM_DISPLAYCHANGE)
+        {
+            var screen = Screen.PrimaryScreen?.Bounds ?? Bounds;
+            Bounds = screen;
+            ScreenChanged?.Invoke();
+        }
+        base.WndProc(ref m);
+    }
+
     protected override void OnPaintBackground(PaintEventArgs e) { /* opak stilde biz boyarız */ }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -122,8 +136,8 @@ public sealed class WallpaperForm : Form
         }
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string windowName);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? windowName);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);

@@ -21,7 +21,31 @@ LIVEBACK hücre ızgarası (char + renk indeksi) üzerinde çalışır — tipik
 - **Ayarlar**: kare hızı (fps), duraklat, Windows başlangıcında gizli çalıştır
 - Tepsi simgesi: paneli göster / duraklat / çıkış
 
-## Derleme (Windows)
+## Kurulum
+
+### A) Hazır paket (varsa)
+
+[Releases](https://github.com/fatihhacioglu2012-jpg/LIVEBACK/releases) sayfasında
+`Liveback-*-win-x64.zip` varsa: indir → klasöre çıkar → `Liveback.exe`'yi çalıştır.
+Kurulum gerekmez; .NET çalışma zamanı paketin içindedir.
+
+> Windows SmartScreen ilk çalıştırmada uyarı verebilir (imzasız exe):
+> "Daha fazla bilgi → Yine de çalıştır" ile geçilir.
+
+### B) Kendin derle
+
+1. [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)'yı kur (tek seferlik).
+2. Depoyu indir: yeşil **Code** düğmesi → **Download ZIP** → çıkar
+   (veya `git clone https://github.com/fatihhacioglu2012-jpg/LIVEBACK.git`).
+3. Klasördeki `build.bat` dosyasına çift tıkla — derleme bitince çıktı
+   `dist\Liveback\Liveback.exe` olur.
+4. `Liveback.exe`'yi çalıştır: **Arka Planlar** sayfasından bir sahne seçip
+   **Duvar Kağıdı Yap**'a bas.
+5. Paneli kapattığında uygulama tepside çalışmayı sürdürür; tamamen çıkmak için
+   tepsi simgesi → **Çıkış**. Windows başlangıcında gizli başlaması için
+   **Ayarlar** → "Windows başlangıcında arka planda çalıştır".
+
+## Derleme komutu (manuel)
 
 .NET 8 SDK gerekir:
 
